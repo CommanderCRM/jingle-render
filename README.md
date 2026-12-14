@@ -1,50 +1,59 @@
 # Jingle Render
 
-Две новогодние сцены, один программный 3D-рендерер и семь секунд *Jingle Bells*.
-C++ строит модели из треугольников и рисует каждый кадр на CPU. Python синтезирует музыку.
-FFmpeg получает RGB-кадры через канал и собирает MP4 со звуком.
+Render two holiday animations from scratch, each set to seven seconds of *Jingle Bells*.
+C++ builds the models from triangles and renders every frame on the CPU. Python synthesizes
+the music. FFmpeg reads the RGB frames from a pipe and combines them with the soundtrack
+to produce an MP4.
 
-![Козёл на шахматном полу и крыса на снежном постаменте вращаются под снегом](docs/demo.gif)
+![A goat on a checkerboard floor and a rat on a snowy platform turn as snow falls](docs/demo.gif)
 
-В превью нет звука. В обоих MP4 звучит одна и та же 8-битная аранжировка.
+The GIF is silent. Both MP4s feature the same 8-bit arrangement.
 
-## Быстрый запуск
+## Quick start
 
-Понадобятся Bash, GNU Make, компилятор C++17, Python 3.9+ и FFmpeg с ffprobe,
-libx264 и кодировщиком AAC. Python использует только стандартную библиотеку.
-Сборка проверена на macOS с Apple Clang.
+You'll need Bash, GNU Make, a C++17 compiler, Python 3.9 or later, and FFmpeg with
+ffprobe, libx264, and an AAC encoder. The Python scripts use only the standard library.
+The build has been tested on macOS with Apple Clang.
 
-Из корня проекта выполните нужную команду.
+Run either command from the project root.
 
-| Команда | Результат | Исходный кадр | MP4 |
+| Command | Output | Render resolution | MP4 resolution and frame rate |
 | --- | --- | --- | --- |
-| `make goat` | `build/goat.mp4` | 320×240 | 1280×960, 15 кадров/с |
-| `make rat` | `build/rat.mp4` | 2160×2160 | 1080×1080, 30 кадров/с |
-| `make test` | Обе сцены и две проверки | | |
+| `make goat` | `build/goat.mp4` | 320×240 | 1280×960 at 15 fps |
+| `make rat` | `build/rat.mp4` | 2160×2160 | 1080×1080 at 30 fps |
 
-Откройте MP4 в проигрывателе и включите повтор. За семь секунд модель делает один оборот.
-В каталоге `build/` также останутся исполняемые файлы и монофоническая дорожка `music.wav`.
+Open the MP4 in a media player and turn on repeat. Each model completes one full
+rotation in seven seconds. The `build/` directory also contains the compiled executables
+and the mono soundtrack, `music.wav`.
 
-## Как устроен кадр
+## How it works
 
-1. [Рендерер](src/render.hpp) поворачивает вершины вокруг оси Y и проецирует их на экран.
-   Каждая грань получает свой оттенок. Z-буфер скрывает дальние поверхности.
-2. [Козёл](src/goat.cpp) собран из поперечных сечений. Дизеринг и пять бит на канал
-   дают зернистые переходы. FFmpeg увеличивает кадр вчетверо методом ближайшего соседа.
-3. [Крыса](src/rat.cpp) собрана из эллипсоидов, колец и трубок. Уменьшение кадра
-   фильтром Lanczos сглаживает края.
-4. [Синтезатор](src/song.py) раскладывает мелодию на 16 долей, добавляет бас,
-   арпеджио и ударные. [Makefile](Makefile) соединяет дорожки.
+- The [renderer](src/render.hpp) rotates vertices around the Y axis and projects them
+  onto the screen. It shades each triangle with a single color and uses a depth buffer
+  to hide surfaces behind other objects.
+- The [goat](src/goat.cpp) takes shape from a series of cross sections. Dithering and
+  five bits per color channel give the gradients a grainy texture. FFmpeg scales each
+  frame up by a factor of four using nearest-neighbor interpolation.
+- The [rat](src/rat.cpp) is built from ellipsoids, rings, and tubes. FFmpeg downsamples
+  each frame with a Lanczos filter to smooth the edges.
+- The [synthesizer](src/song.py) arranges the melody over 16 beats and adds bass,
+  arpeggios, and drums. The [Makefile](Makefile) runs FFmpeg to combine video and audio.
 
-## Первый эксперимент
+## Try it yourself
 
-В начале [goat.cpp](src/goat.cpp) замените цвет `red` с `0xff1423` на `0x10bf68`
-и выполните `make goat`. Шапочка и ошейник станут зелёными.
-Чтобы изменить силуэт, найдите в `scene()` вызовы `row(y, z, x, rx, rz, color)`.
-Первые три аргумента задают центр, следующие два — радиусы по X и Z.
-Вызов `b.clear()` начинает отдельную деталь. Для музыки меняйте MIDI-номера в
-`song.py`. Ноль пропускает атаку новой ноты.
+**Change the colors.** Near the top of [goat.cpp](src/goat.cpp), change `red` from
+`0xff1423` to `0x10bf68` and run `make goat`. The hat and collar will turn green.
 
-[Тесты](tests/check.py) декодируют оба файла, проверяют кодеки, размеры, частоты,
-длительность дорожек, число кадров, изменение картинки и наличие сигнала.
-Внешний вид модели и качество звучания оценивайте отдельно.
+**Reshape the goat.** Look for calls to `row(y, z, x, rx, rz, color)` in `scene()`.
+The first three arguments position the center of a cross section in Y, Z, X order.
+The next two set its radii along the X and Z axes. Call `b.clear()` to start a separate part.
+
+**Edit the tune.** Change the MIDI note numbers in `song.py`. A zero skips the start
+of a new note on that beat.
+
+## Tests
+
+Run `make test` to build both videos and run the two [integration tests](tests/check.py).
+They decode both MP4s and check the codecs, dimensions, frame rates, audio sample rate,
+track durations, and frame counts. They also check that the picture changes and the audio
+contains a signal. Play the videos to judge the visuals and sound quality.
